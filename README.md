@@ -1,6 +1,6 @@
 # Time Sharing System
 
-Simulasi *time sharing* dengan algoritma **Round Robin**, ditulis dalam bahasa C untuk Linux. Proyek AoL mata kuliah Operating Systems (COMP6697).
+Simulasi *time sharing* dengan algoritma **Round Robin**, ditulis dalam bahasa C untuk Linux.
 
 Program membuat beberapa proses anak sungguhan dengan `fork()`, lalu memberi setiap proses giliran CPU selama satu *quantum*. Pergantian giliran diatur dengan **signal dan timer**: timer mengirim `SIGALRM` saat quantum habis, proses yang sedang jalan dihentikan dengan `SIGSTOP`, lalu proses berikutnya dilanjutkan dengan `SIGCONT`.
 
@@ -9,16 +9,15 @@ Proyek ini juga menambahkan **system call baru bernama `ts_mark` ke kernel Linux
 ## Daftar isi
 
 1. [Cara kerja singkat](#cara-kerja-singkat)
-2. [Kesesuaian dengan tugas](#kesesuaian-dengan-tugas)
-3. [Struktur proyek](#struktur-proyek)
-4. [Menjalankan dengan cepat](#menjalankan-dengan-cepat)
-5. [Instalasi dari awal](#instalasi-dari-awal)
-6. [Opsi program](#opsi-program)
-7. [Membaca hasil simulasi](#membaca-hasil-simulasi)
-8. [Pengujian](#pengujian)
-9. [Membuat paket pengumpulan](#membuat-paket-pengumpulan)
-10. [Masalah yang sering muncul](#masalah-yang-sering-muncul)
-11. [Dokumentasi lain](#dokumentasi-lain)
+2. [Struktur proyek](#struktur-proyek)
+3. [Menjalankan dengan cepat](#menjalankan-dengan-cepat)
+4. [Instalasi dari awal](#instalasi-dari-awal)
+5. [Opsi program](#opsi-program)
+6. [Membaca hasil simulasi](#membaca-hasil-simulasi)
+7. [Pengujian](#pengujian)
+8. [Membuat paket](#membuat-paket)
+9. [Masalah yang sering muncul](#masalah-yang-sering-muncul)
+10. [Dokumentasi lain](#dokumentasi-lain)
 
 ## Cara kerja singkat
 
@@ -42,16 +41,6 @@ timesharing (proses induk, berperan sebagai scheduler)
 
 Setiap proses anak menjalankan beban hitung sintetis sampai waktu CPU miliknya mencapai nilai `--workload`. Waktu CPU tidak bertambah saat proses sedang di-`SIGSTOP`, jadi proses hanya maju ketika sedang mendapat giliran.
 
-## Kesesuaian dengan tugas
-
-| Ketentuan tugas | Cara proyek memenuhinya |
-| --- | --- |
-| Install Linux | Ubuntu di WSL 2, dengan kernel yang dibangun ulang sendiri (alternatif VM: VMware/VirtualBox) |
-| Install compiler C | GCC, dibangun lewat `build.sh` dan `Makefile` |
-| Time sharing dengan signal dan timer | POSIX timer (`timer_create`) + `SIGALRM`, `SIGSTOP`, `SIGCONT`, `SIGCHLD`, `SIGINT` |
-| System call terintegrasi ke kernel (rubrik 2) | Syscall baru `ts_mark` nomor 454, dipasang lewat patch ke source kernel WSL 6.6.87.2 |
-| Kode, executable, dan video | `scripts/package.sh` membuat zip berisi kode dan executable; panduan video di [docs/demo-script.md](docs/demo-script.md) |
-
 ## Struktur proyek
 
 | Lokasi | Isi |
@@ -67,7 +56,7 @@ Setiap proses anak menjalankan beban hitung sintetis sampai waktu CPU miliknya m
 | `kernel/patches/` | Skrip pemasang syscall dan file patch kernel |
 | `kernel/tests/ts_mark_test.c` | Program uji syscall |
 | `tests/` | Uji unit dan uji skenario (`make check`) |
-| `scripts/` | Catatan lingkungan, laporan hasil, paket pengumpulan |
+| `scripts/` | Catatan lingkungan, laporan hasil, pembuatan paket |
 | `docs/` | Panduan kernel, penjelasan syscall, laporan hasil, naskah video |
 | `build.sh`, `Makefile` | Build automation |
 
@@ -238,7 +227,7 @@ Uji syscall (hanya lulus pada kernel proyek):
 make -B syscall-test && ./build/ts_mark_test
 ```
 
-## Membuat paket pengumpulan
+## Membuat paket
 
 Jalankan di kernel proyek, berurutan:
 
@@ -248,7 +237,7 @@ bash scripts/run_report.sh    # menulis docs/report.md dari eksekusi nyata
 bash scripts/package.sh       # build ulang, uji, lalu buat zip di folder dist/
 ```
 
-Zip di `dist/` berisi kode dan executable. Video belum termasuk, jadi tambahkan sendiri sebelum diunggah. Daftar periksa lengkap ada di [docs/submission.md](docs/submission.md).
+Zip di `dist/` berisi kode dan executable. Daftar periksa lengkap ada di [docs/submission.md](docs/submission.md).
 
 ## Masalah yang sering muncul
 
@@ -269,5 +258,5 @@ Zip di `dist/` berisi kode dan executable. Video belum termasuk, jadi tambahkan 
 | [docs/kernel-setup.md](docs/kernel-setup.md) | Alternatif: build dan pasang kernel di VM Linux (VMware/VirtualBox) dengan GRUB |
 | [docs/report.md](docs/report.md) | Hasil eksekusi nyata, dibuat otomatis oleh `scripts/run_report.sh` |
 | [docs/kernel-env.txt](docs/kernel-env.txt) | Versi kernel, distro, dan compiler yang dipakai |
-| [docs/demo-script.md](docs/demo-script.md) | Naskah video demo 5 sampai 10 menit |
-| [docs/submission.md](docs/submission.md) | Daftar periksa sebelum mengumpulkan |
+| [docs/demo-script.md](docs/demo-script.md) | Naskah video demo proyek |
+| [docs/submission.md](docs/submission.md) | Daftar periksa membuat paket kode, executable, dan video |

@@ -1,12 +1,6 @@
 # Naskah Video Demo
 
-Ketentuan tugas: video **5 sampai 10 menit** yang berisi demo program **dan** penjelasan cara kerja kode. Naskah ini menargetkan sekitar 9 menit dan disusun mengikuti tiga bagian rubrik:
-
-| Rubrik | Bobot | Bagian video |
-| --- | --- | --- |
-| 1. Instalasi sistem operasi | 30% | Bagian 2 |
-| 2. Program dan syscall terintegrasi ke kernel | 40% | Bagian 4, 5, 6, 7 |
-| 3. Menjelaskan cara kerja program | 30% | Bagian 3, dan narasi di semua bagian |
+Panduan merekam video demo proyek, sekitar 9 menit. Isinya: lingkungan Linux dan kernel proyek, penjelasan kode, build dan pengujian, demo simulasi, bukti syscall di kernel, serta pembersihan proses.
 
 ## Persiapan
 
@@ -26,11 +20,11 @@ clear
 
 ## 1. Pembukaan (0:00–0:30)
 
-Sebutkan nama kelompok, anggota, dan judul proyek. Satu kalimat tujuan:
+Perkenalkan tim dan judul proyek. Satu kalimat tujuan:
 
 > Kami membuat simulasi time sharing Round Robin dengan proses nyata, memakai signal dan timer, dan menambahkan system call baru `ts_mark` ke kernel Linux.
 
-## 2. Instalasi OS dan lingkungan (0:30–1:45) · Rubrik 1
+## 2. Instalasi OS dan lingkungan (0:30–1:45)
 
 Tunjukkan bahwa Linux, compiler, dan kernel hasil modifikasi benar-benar terpasang.
 
@@ -62,7 +56,7 @@ Poin yang disampaikan:
 
 Jika punya rekaman atau screenshot saat `wsl --install` dan saat compile kernel, selipkan 10 sampai 15 detik di sini.
 
-## 3. Penjelasan kode (1:45–4:30) · Rubrik 3
+## 3. Penjelasan kode (1:45–4:30)
 
 Buka file satu per satu. Jika memakai terminal, perintah `sed -n` di bawah menampilkan bagian yang dibahas.
 
@@ -108,7 +102,7 @@ sed -n '23,26p;66,84p' src/kernel_bridge/kernel_bridge.c
 
 > `SYSCALL_DEFINE2` mendefinisikan syscall dengan dua argumen: PID dan jatah giliran. Kernel memvalidasi argumen, menambah penghitung atomik, dan menulis log. Syscall didaftarkan sebagai nomor 454 di `syscall_64.tbl`. Aplikasi memanggilnya lewat `syscall(454, pid, slice)` di setiap giliran.
 
-## 4. Build dan pengujian (4:30–5:15) · Rubrik 2
+## 4. Build dan pengujian (4:30–5:15)
 
 ```bash
 bash build.sh -B all syscall-test
@@ -117,7 +111,7 @@ make check
 
 > Build memakai `build.sh` dan Makefile, tanpa warning. `make check` menjalankan 14 skenario: unit test antrean dan Round Robin, uji proses anak, uji kegagalan timer, simulasi 1 sampai 16 proses, dan penolakan input tidak valid.
 
-## 5. Demo simulasi Round Robin (5:15–6:45) · Rubrik 2
+## 5. Demo simulasi Round Robin (5:15–6:45)
 
 ```bash
 ./build/timesharing -p 3 -q 50 -w 200
@@ -148,7 +142,7 @@ Input interaktif dan validasi (singkat):
 ./build/timesharing -p 0     # ditolak, kode keluar 2
 ```
 
-## 6. Bukti syscall di kernel (6:45–7:45) · Rubrik 2
+## 6. Bukti syscall di kernel (6:45–7:45)
 
 ```bash
 ./build/ts_mark_test
@@ -158,9 +152,9 @@ sudo dmesg | grep 'ts_mark:' | tail -10
 
 > Program uji memastikan syscall mengembalikan penghitung yang terus naik dan menolak argumen salah dengan `EINVAL`. Di `dmesg`, nilai `target` dan `slice` sama dengan PID dan jatah di baris `Giliran`, dan jarak waktu antarbaris sekitar 50 ms, sama dengan quantum.
 
-Bila ditanya kenapa `caller` berbeda dari PID di Ubuntu: distro WSL berjalan di PID namespace sendiri, sedangkan kernel mencatat PID global. Lihat [kernel-syscall.md](kernel-syscall.md#membaca-log-kernel).
+Catatan: `caller` berbeda dari PID di Ubuntu karena distro WSL berjalan di PID namespace sendiri, sedangkan kernel mencatat PID global. Lihat [kernel-syscall.md](kernel-syscall.md#membaca-log-kernel).
 
-## 7. Ctrl+C dan pembersihan proses (7:45–8:30) · Rubrik 2
+## 7. Ctrl+C dan pembersihan proses (7:45–8:30)
 
 ```bash
 ./build/timesharing -p 8 -q 100 -w 2000
@@ -177,11 +171,11 @@ ps -ef | grep '[t]imesharing'
 
 ## 8. Penutup (8:30–9:00)
 
-Buka `docs/report.md` sekilas sebagai bukti hasil eksekusi nyata di kernel proyek. Sebutkan pembagian tugas anggota kelompok.
+Buka `docs/report.md` sekilas sebagai bukti hasil eksekusi nyata di kernel proyek, lalu tutup dengan ringkasan cara kerja sistem.
 
 ## Catatan rekaman
 
 - Jangan memotong bagian compile dan test, biarkan terlihat lulus tanpa error.
 - Jika satu perintah gagal saat merekam, ulangi bagian itu saja lalu sambung saat editing.
-- Jaga durasi di bawah 10 menit. Bila kelebihan, persingkat bagian 5 (input interaktif) dan bagian 7.
+- Bila durasi terlalu panjang, persingkat bagian 5 (input interaktif) dan bagian 7.
 - Simpan video di luar folder repository. Cara menggabungkannya ke paket ada di [submission.md](submission.md).

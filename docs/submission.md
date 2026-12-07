@@ -1,6 +1,6 @@
-# Daftar Periksa Pengumpulan
+# Daftar Periksa Paket
 
-Ketentuan tugas: kumpulkan **kode, executable, dan video** dalam satu file zip ke Binusmaya. Jika ukurannya melebihi batas, unggah ke OneDrive kampus dan lampirkan link-nya.
+Langkah membuat satu file zip berisi **kode, executable, dan video demo** proyek.
 
 Semua perintah dijalankan dari folder proyek di Ubuntu yang sudah boot ke kernel proyek (`uname -r` berakhiran `-tsmark+`). Untuk penyiapan kernel, lihat [kernel-wsl.md](kernel-wsl.md).
 
@@ -52,7 +52,7 @@ Isi paket:
 
 ## 4. Rekam video
 
-Ikuti [demo-script.md](demo-script.md). Durasi 5 sampai 10 menit, berisi demo program dan penjelasan cara kerja kode.
+Ikuti [demo-script.md](demo-script.md). Video berisi demo program dan penjelasan cara kerja kode.
 
 ## 5. Gabungkan video ke zip
 
@@ -66,13 +66,9 @@ unzip -l time-sharing-system-*.zip | tail -5
 cd ..
 ```
 
-Jika zip terlalu besar untuk Binusmaya, unggah video ke OneDrive kampus, lalu sertakan link-nya saat mengumpulkan (misalnya di kolom komentar atau file `video-link.txt` di dalam zip).
+Jika video terlalu besar, simpan di layanan cloud dan tulis link-nya di file `video-link.txt` di dalam zip.
 
 Folder `dist/` tidak ikut ke Git, jadi file zip hasilnya aman berada di sana.
-
-## 6. Formulir deklarasi AI
-
-Dokumen AoL menyertakan **Artificial Intelligence Use Declaration Form**. Isi sesuai penggunaan AI yang sebenarnya dan kumpulkan bersama tugas. Konfirmasikan ke dosen bila ragu tentang tipe penggunaan AI yang berlaku.
 
 ## Pemeriksaan terakhir
 
@@ -81,7 +77,6 @@ Dokumen AoL menyertakan **Artificial Intelligence Use Declaration Form**. Isi se
 - [ ] `docs/report.md` dibuat ulang di kernel proyek dan sudah di-commit
 - [ ] `docs/kernel-env.txt` berisi versi kernel dan compiler, sudah di-commit
 - [ ] Tidak ada proses tertinggal setelah Ctrl+C (`ps -ef | grep '[t]imesharing'` kosong)
-- [ ] Video 5 sampai 10 menit, ada demo dan penjelasan kode
-- [ ] Zip berisi kode, executable, dan video (atau link OneDrive)
+- [ ] Video berisi demo dan penjelasan kode
+- [ ] Zip berisi kode, executable, dan video (atau link video)
 - [ ] Paket dibuat ulang setelah commit terakhir
-- [ ] Formulir deklarasi AI sudah diisi

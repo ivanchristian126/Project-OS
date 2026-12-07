@@ -33,11 +33,13 @@ Dengan begitu kernel menjadi pencatat independen untuk setiap pergantian giliran
 | Argumen salah | `syscall()` mengembalikan -1 dengan `errno == EINVAL`. |
 | Syscall tidak ada | Pada kernel tanpa patch, `errno == ENOSYS`. |
 
-## Kenapa syscall ini dibuat
+## Peran syscall dalam proyek
 
-Instruksi tugas meminta simulasi time sharing dengan signal dan timer. Itu sudah dipenuhi oleh aplikasi di user space. Rubrik penilaian nomor 2 (bobot 40%) menambahkan syarat **mengintegrasikan system call yang dimodifikasi ke dalam kernel**. Tanpa syscall di kernel, nilai rubrik tersebut paling tinggi berada di kategori *Average*.
+Scheduler Round Robin, timer, dan signal berjalan di user space. `ts_mark` menambahkan sisi kernel ke alur tersebut:
 
-Selain untuk rubrik, bagian ini menunjukkan pemahaman tentang batas user space dan kernel space, tabel syscall, serta cara membangun dan mem-boot kernel sendiri (LO 3 dan LO 4).
+- **Catatan dari kernel.** Setiap pergantian giliran tercatat oleh kernel sendiri, terpisah dari keluaran aplikasi. Catatan ini bisa dibandingkan dengan baris `Giliran` untuk memastikan urutan dan jatah giliran benar.
+- **Penghitung tunggal.** Penghitung disimpan di kernel dan bertambah secara atomik, sehingga tetap konsisten walaupun dipanggil dari beberapa proses atau CPU.
+- **Contoh lengkap jalur syscall.** Proyek ini memperlihatkan seluruh langkah menambah syscall: menulis fungsi kernel, mendaftarkannya di tabel syscall, mengompilasi dan mem-boot kernel, lalu memanggilnya dari program C.
 
 ## Bagian kernel yang diubah
 
