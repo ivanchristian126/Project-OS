@@ -1,119 +1,187 @@
 # Naskah Video Demo
 
-Target durasi 5 sampai 10 menit. Rekam di Ubuntu WSL 2 yang sudah memakai
-kernel hasil modifikasi. Gunakan satu jendela terminal ukuran besar agar
-teks terbaca.
+Ketentuan tugas: video **5 sampai 10 menit** yang berisi demo program **dan** penjelasan cara kerja kode. Naskah ini menargetkan sekitar 9 menit dan disusun mengikuti tiga bagian rubrik:
 
-## Persiapan Rekaman
+| Rubrik | Bobot | Bagian video |
+| --- | --- | --- |
+| 1. Instalasi sistem operasi | 30% | Bagian 2 |
+| 2. Program dan syscall terintegrasi ke kernel | 40% | Bagian 4, 5, 6, 7 |
+| 3. Menjelaskan cara kerja program | 30% | Bagian 3, dan narasi di semua bagian |
+
+## Persiapan
+
+- **Perekam:** WSL tidak punya desktop, jadi rekam dari Windows memakai OBS Studio atau Xbox Game Bar (Win+G).
+- **Terminal:** Windows Terminal dengan font besar (minimal 16 pt), satu jendela, resolusi 1280x720 atau lebih.
+- **Editor kode:** VS Code dengan ekstensi WSL (`code .` dari folder proyek), atau tampilkan potongan kode lewat terminal dengan perintah `sed -n` di bagian 3.
+- Pastikan WSL sudah boot ke kernel proyek (`uname -r` berakhiran `-tsmark+`).
+- Jalankan sekali sebelum merekam agar tidak ada error mendadak:
 
 ```bash
-bash build.sh
-make test
+cd "/mnt/c/Users/chris/Documents/Project Cawu 6/OS"
+bash build.sh -B all syscall-test && make check && ./build/ts_mark_test
 clear
 ```
 
-Perekam yang dapat dipakai: SimpleScreenRecorder, OBS Studio, atau
-`gnome-screen-recorder`. Resolusi 1280x720 sudah cukup. Pastikan mikrofon
-aktif bila narasi dibawakan langsung.
+- Ketik password sudo sekali sebelum merekam (`sudo true`) supaya `sudo dmesg` tidak meminta password di tengah video.
 
-## Susunan Isi
+## 1. Pembukaan (0:00–0:30)
 
-### 1. Pembukaan, 0:00 sampai 0:40
+Sebutkan nama kelompok, anggota, dan judul proyek. Satu kalimat tujuan:
 
-Sebutkan nama kelompok dan anggota, judul proyek, serta tujuan: simulasi
-time sharing dengan proses nyata, Round Robin, timer signal, dan syscall
-kernel tambahan. Tampilkan `README.md` sekilas.
+> Kami membuat simulasi time sharing Round Robin dengan proses nyata, memakai signal dan timer, dan menambahkan system call baru `ts_mark` ke kernel Linux.
 
-### 2. Struktur Proyek, 0:40 sampai 1:30
+## 2. Instalasi OS dan lingkungan (0:30–1:45) · Rubrik 1
 
-```bash
-ls include src src/scheduler src/runtime src/kernel_bridge kernel tests
+Tunjukkan bahwa Linux, compiler, dan kernel hasil modifikasi benar-benar terpasang.
+
+PowerShell:
+
+```powershell
+wsl -l -v
 ```
 
-Jelaskan pembagian modul: antrean proses, penjadwal Round Robin, proses
-anak dan signal, serta penghubung syscall.
+> Ubuntu berjalan di WSL versi 2, yaitu kernel Linux asli di dalam VM ringan Hyper-V.
 
-### 3. Kompilasi dan Pengujian, 1:30 sampai 2:40
+Ubuntu:
 
 ```bash
-bash build.sh
+cat /etc/os-release | head -2
+gcc --version | head -1
+make --version | head -1
+uname -r
+cat /mnt/c/Users/chris/.wslconfig
+nm ~/kernel/wsl-6.6.87.2/vmlinux | grep -w __x64_sys_ts_mark
+cat docs/kernel-env.txt
+```
+
+Poin yang disampaikan:
+
+- `uname -r` berakhiran `-tsmark+`, artinya yang berjalan adalah kernel yang kami compile sendiri, bukan kernel bawaan.
+- `.wslconfig` mengarahkan WSL ke file `bzImage` hasil build kami.
+- `nm vmlinux` membuktikan fungsi syscall `ts_mark` ada di dalam image kernel.
+
+Jika punya rekaman atau screenshot saat `wsl --install` dan saat compile kernel, selipkan 10 sampai 15 detik di sini.
+
+## 3. Penjelasan kode (1:45–4:30) · Rubrik 3
+
+Buka file satu per satu. Jika memakai terminal, perintah `sed -n` di bawah menampilkan bagian yang dibahas.
+
+**a. Proses anak** (`src/runtime/worker.c`)
+
+```bash
+sed -n '75,89p;108,127p' src/runtime/worker.c
+```
+
+> `fork()` membuat proses anak. Anak langsung `raise(SIGSTOP)` agar tidak jalan sebelum diberi giliran. Induk menunggu dengan `waitpid(WUNTRACED)` sampai anak benar-benar berhenti. Beban kerja anak diukur dengan `CLOCK_PROCESS_CPUTIME_ID`, yaitu waktu CPU milik proses itu sendiri, yang tidak bertambah saat sedang di-stop.
+
+**b. Signal dan timer** (`src/runtime/runtime_signals.c`)
+
+```bash
+sed -n '66,90p;132,144p' src/runtime/runtime_signals.c
+```
+
+> Kami memasang handler untuk `SIGALRM` (quantum habis), `SIGCHLD` (anak selesai), dan `SIGINT`/`SIGTERM` (Ctrl+C). `SA_NOCLDSTOP` dipakai agar `SIGSTOP` tidak dianggap anak selesai. Signal diblokir dulu, lalu ditunggu dengan `sigsuspend()` supaya tidak ada signal yang hilang. Timer dibuat dengan `timer_create` dan mengirim `SIGALRM` setelah satu quantum.
+
+**c. Round Robin** (`src/scheduler/round_robin.c`)
+
+```bash
+sed -n '32,60p' src/scheduler/round_robin.c
+```
+
+> `rr_next` mengambil proses terdepan dari antrean FIFO, `rr_requeue` mengembalikannya ke ekor, dan `rr_slice_ms` memberi satu quantum atau sisa beban bila lebih kecil.
+
+**d. Loop utama** (`src/main.c`)
+
+```bash
+sed -n '94,156p' src/main.c
+```
+
+> Satu putaran: pilih proses, catat ke kernel dengan `ts_mark`, kirim `SIGCONT`, nyalakan timer, tunggu signal, kirim `SIGSTOP`, lalu proses kembali ke antrean atau dicatat selesai.
+
+**e. Syscall di kernel** (`kernel/ts_mark.c` dan patch)
+
+```bash
+cat kernel/ts_mark.c
+grep -n ts_mark kernel/patches/0001-add-ts_mark-syscall.patch | head
+sed -n '23,26p;66,84p' src/kernel_bridge/kernel_bridge.c
+```
+
+> `SYSCALL_DEFINE2` mendefinisikan syscall dengan dua argumen: PID dan jatah giliran. Kernel memvalidasi argumen, menambah penghitung atomik, dan menulis log. Syscall didaftarkan sebagai nomor 454 di `syscall_64.tbl`. Aplikasi memanggilnya lewat `syscall(454, pid, slice)` di setiap giliran.
+
+## 4. Build dan pengujian (4:30–5:15) · Rubrik 2
+
+```bash
+bash build.sh -B all syscall-test
 make check
 ```
 
-Tunjukkan semua baris `PASS`. Sebutkan cakupan pengujian: urutan giliran,
-kasus satu proses, banyak proses, proses selesai lebih awal, serta
-penolakan masukan tidak valid.
+> Build memakai `build.sh` dan Makefile, tanpa warning. `make check` menjalankan 14 skenario: unit test antrean dan Round Robin, uji proses anak, uji kegagalan timer, simulasi 1 sampai 16 proses, dan penolakan input tidak valid.
 
-### 4. Masukan dari Terminal, 2:40 sampai 3:30
-
-Jalankan tanpa opsi, isi jumlah proses dan quantum lewat prompt:
+## 5. Demo simulasi Round Robin (5:15–6:45) · Rubrik 2
 
 ```bash
-./build/timesharing
+./build/timesharing -p 3 -q 50 -w 200
 ```
 
-Lanjutkan dengan masukan yang salah untuk menunjukkan validasi:
+Tunjuk dan jelaskan:
+
+- `Fitur kernel: syscall ts_mark nomor 454 tersedia`
+- Baris `Giliran` berputar 1 → 2 → 3 → 1, dan baris progres worker hanya muncul saat proses itu sedang mendapat giliran.
+- Tabel akhir: setiap proses mendapat 4 giliran × 50 ms = 200 ms. Kolom `selesai(ms)` berbeda karena proses 1 selalu dilayani pertama di setiap putaran.
+- `Giliran tercatat kernel` sama dengan `Total pergantian giliran`.
+
+Bandingkan pengaruh quantum:
 
 ```bash
-./build/timesharing -p 0
-./build/timesharing -q abc
+./build/timesharing -p 3 -q 50 -w 400
+./build/timesharing -p 3 -q 200 -w 400
 ```
 
-### 5. Simulasi Round Robin, 3:30 sampai 5:00
+> Beban sama, quantum berbeda. Dengan quantum 50 ms pergantian giliran sekitar 27 kali, dengan 200 ms hanya sekitar 9 kali. Quantum kecil membuat proses lebih cepat mendapat giliran (lebih responsif) tetapi lebih sering berganti; quantum yang sangat besar membuat Round Robin mendekati FCFS.
+
+Kadang sebuah proses butuh satu giliran pendek tambahan di akhir. Ini karena timer mengukur waktu jam, sedangkan proses berhenti berdasarkan waktu CPU miliknya, dan ada sedikit selisih akibat overhead pergantian.
+
+Input interaktif dan validasi (singkat):
 
 ```bash
-./build/timesharing -p 4 -q 50 -w 300
+./build/timesharing          # isi lewat prompt, Enter = nilai bawaan
+./build/timesharing -p 0     # ditolak, kode keluar 2
 ```
 
-Tunjuk baris `Giliran` dan jelaskan bahwa setiap proses dilanjutkan dengan
-`SIGCONT`, lalu ditahan kembali dengan `SIGSTOP` saat quantum habis.
-Tunjuk baris progres tiap worker, lalu bahas tabel laporan akhir: jumlah
-giliran, waktu yang diberikan, dan urutan selesai.
-
-Tambahan singkat untuk memperlihatkan pengaruh quantum:
+## 6. Bukti syscall di kernel (6:45–7:45) · Rubrik 2
 
 ```bash
-./build/timesharing -p 4 -q 200 -w 300
+./build/ts_mark_test
+./build/timesharing -p 3 -q 50 -w 200
+sudo dmesg | grep 'ts_mark:' | tail -10
 ```
 
-Bandingkan jumlah pergantian giliran pada kedua konfigurasi.
+> Program uji memastikan syscall mengembalikan penghitung yang terus naik dan menolak argumen salah dengan `EINVAL`. Di `dmesg`, nilai `target` dan `slice` sama dengan PID dan jatah di baris `Giliran`, dan jarak waktu antarbaris sekitar 50 ms, sama dengan quantum.
 
-### 6. Penghentian dan Cleanup, 5:00 sampai 6:00
+Bila ditanya kenapa `caller` berbeda dari PID di Ubuntu: distro WSL berjalan di PID namespace sendiri, sedangkan kernel mencatat PID global. Lihat [kernel-syscall.md](kernel-syscall.md#membaca-log-kernel).
 
-Jalankan simulasi panjang, tekan `Ctrl+C` di tengah jalan:
+## 7. Ctrl+C dan pembersihan proses (7:45–8:30) · Rubrik 2
 
 ```bash
 ./build/timesharing -p 8 -q 100 -w 2000
 ```
 
-Setelah program berhenti, buktikan tidak ada proses tertinggal:
+Tekan Ctrl+C di tengah simulasi, lalu:
 
 ```bash
-ps -ef | grep timesharing | grep -v grep
+echo $?
+ps -ef | grep '[t]imesharing'
 ```
 
-### 7. Syscall Kernel, 6:00 sampai 7:30
+> Kode keluar 130 menandakan dihentikan lewat signal. `ps` tidak menampilkan apa pun, artinya semua proses anak sudah dihentikan dan di-`wait`, tidak ada yang tertinggal atau menjadi zombie.
 
-```bash
-uname -r
-make syscall-test
-./build/ts_mark_test
-sudo dmesg | tail -20
-```
+## 8. Penutup (8:30–9:00)
 
-Tunjukkan bahwa `uname -r` memakai kernel hasil modifikasi, program uji
-lulus, dan log kernel memuat baris `ts_mark`. Jalankan aplikasi sekali
-lagi, lalu tunjuk baris `Fitur kernel` dan `Giliran tercatat kernel` pada
-laporan. Baca kembali log dengan `sudo dmesg | grep 'ts_mark:' | tail -10`
-dan cocokkan PID worker serta durasi giliran dengan `target` dan `slice`.
+Buka `docs/report.md` sekilas sebagai bukti hasil eksekusi nyata di kernel proyek. Sebutkan pembagian tugas anggota kelompok.
 
-### 8. Penutup, 7:30 sampai 8:00
+## Catatan rekaman
 
-Tampilkan `docs/report.md` sebagai bukti hasil eksekusi, sebutkan isi
-paket pengumpulan, lalu tutup dengan pembagian tugas kelompok.
-
-## Catatan
-
-- Jangan memotong bagian kompilasi, biarkan terlihat tanpa error.
-- Bila satu perintah gagal saat rekaman, ulangi dari bagian itu.
-- Simpan hasil rekaman di luar repository.
+- Jangan memotong bagian compile dan test, biarkan terlihat lulus tanpa error.
+- Jika satu perintah gagal saat merekam, ulangi bagian itu saja lalu sambung saat editing.
+- Jaga durasi di bawah 10 menit. Bila kelebihan, persingkat bagian 5 (input interaktif) dan bagian 7.
+- Simpan video di luar folder repository. Cara menggabungkannya ke paket ada di [submission.md](submission.md).

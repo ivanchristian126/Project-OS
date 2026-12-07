@@ -1,79 +1,78 @@
-# Penyiapan Kernel pada VM Linux dengan GRUB
+# Alternatif: kernel proyek di VM Linux dengan GRUB
 
-Untuk Ubuntu WSL 2, gunakan [panduan kernel WSL](kernel-wsl.md).
-Langkah di bawah berlaku untuk instalasi Linux x86-64 yang memakai GRUB.
+Proyek ini diuji di Ubuntu WSL 2, dengan panduan di [kernel-wsl.md](kernel-wsl.md). Dokumen ini adalah alternatif bila memakai **mesin virtual** (VMware Workstation, VirtualBox, atau KVM) yang boot lewat GRUB.
 
-## Contoh Lingkungan VM
+Jangan membangun dan mem-boot kernel uji di mesin utama. Di VM, kernel yang gagal boot tidak mengganggu sistem kerja dan bisa dipulihkan dari snapshot.
 
-Pekerjaan kernel tidak boleh dilakukan pada mesin utama. Gunakan mesin
-virtual agar kernel yang gagal boot tidak mengganggu sistem kerja.
+## Spesifikasi VM yang disarankan
 
-| Komponen | Nilai yang dipakai |
+| Komponen | Nilai |
 | --- | --- |
-| Hypervisor | VirtualBox 7.x, VMware Workstation, atau KVM |
-| Distribusi | Ubuntu 24.04 LTS (desktop atau server) |
-| vCPU | minimal 4 inti |
-| RAM | minimal 8 GB |
-| Disk | minimal 40 GB kosong |
-| Hak akses | akun dengan sudo |
+| Hypervisor | VMware Workstation, VirtualBox 7.x, atau KVM |
+| Distribusi | Ubuntu 24.04 LTS atau lebih baru, x86-64 |
+| vCPU | Minimal 4 inti |
+| RAM | Minimal 8 GB |
+| Disk kosong | Minimal 40 GB (build memakai sekitar 25 sampai 30 GB) |
+| Akun | Punya akses sudo |
 
-Kompilasi kernel memakai sekitar 25-30 GB ruang disk dan 30-90 menit
-tergantung jumlah inti. Snapshot VM sebelum reboot ke kernel baru.
+Waktu compile sekitar 30 sampai 90 menit, tergantung jumlah inti. **Buat snapshot VM sebelum reboot ke kernel baru.**
 
-## Paket Build
+## 1. Pasang paket build
 
 ```bash
 sudo apt update
 sudo apt install -y build-essential libncurses-dev bison flex libssl-dev \
-  libelf-dev dwarves bc rsync zstd cpio kmod fakeroot git
+  libelf-dev dwarves bc rsync zstd cpio kmod fakeroot git zip
 ```
 
-## Mencatat Versi Lingkungan
+## 2. Unduh source kernel
 
-Versi tidak boleh ditulis manual dari ingatan. Jalankan skrip berikut di
-VM Linux, lalu commit hasilnya.
-
-```bash
-bash scripts/collect-env.sh
-```
-
-Skrip menulis hasil `uname`, versi distribusi, gcc, make, dan binutils ke
-`docs/kernel-env.txt`. File tersebut adalah catatan resmi lingkungan yang
-dipakai kelompok.
-
-## Mengambil Source Kernel
-
-Pakai versi yang sama dengan kernel yang sedang berjalan agar konfigurasi
-bawaan distribusi dapat dipakai ulang. Periksa dulu versinya:
+Pakai versi yang sama atau dekat dengan kernel yang sedang berjalan agar konfigurasi distro bisa dipakai ulang:
 
 ```bash
 uname -r
 ```
 
-Unduh source stabil dari kernel.org, ganti `6.8.12` dengan versi yang
-sesuai:
+Contoh di bawah memakai 6.8.12. Ganti dengan versi yang sesuai.
 
 ```bash
 mkdir -p ~/kernel && cd ~/kernel
 curl -LO https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.8.12.tar.xz
 tar -xf linux-6.8.12.tar.xz
-cd linux-6.8.12
 ```
 
-Catat URL dan versi yang benar-benar diunduh ke `docs/kernel-env.txt`
-pada bagian `KERNEL_SOURCE`.
+Catat URL dan versi yang diunduh. Nilai ini nanti diisi ke `KERNEL_SOURCE` di `docs/kernel-env.txt`.
 
-## Konfigurasi
+## 3. Pasang syscall ts_mark
 
-Mulai dari konfigurasi kernel distribusi yang sudah terbukti boot:
+Dari folder proyek:
 
 ```bash
+bash kernel/patches/apply-ts-mark.sh ~/kernel/linux-6.8.12
+```
+
+Pada kernel 6.7 ke atas, nomor 454 sudah dipakai syscall lain, jadi skrip otomatis memilih nomor kosong berikutnya (misalnya 462 untuk 6.8) dan memperbarui `include/ts_syscall.h`. Commit perubahan nomor itu dan build ulang aplikasi setelah boot ke kernel baru.
+
+Source dari tarball bukan repository git, sehingga skrip tidak bisa membuat file patch. Jika ingin membuat patch, jadikan source sebagai repository git **sebelum** menjalankan skrip:
+
+```bash
+cd ~/kernel/linux-6.8.12
+git init -q && git add -A && git commit -qm "source asli"
+cd -   # kembali ke folder proyek
+bash kernel/patches/apply-ts-mark.sh ~/kernel/linux-6.8.12
+```
+
+## 4. Konfigurasi
+
+Mulai dari konfigurasi distro yang sudah terbukti bisa boot:
+
+```bash
+cd ~/kernel/linux-6.8.12
 cp /boot/config-"$(uname -r)" .config
 make olddefconfig
 ```
 
-Matikan info debug dan kunci modul bawaan Ubuntu supaya build lebih cepat
-dan tidak meminta kunci yang tidak tersedia:
+Matikan info debug dan kunci tanda tangan modul bawaan Ubuntu agar build lebih cepat dan tidak meminta kunci yang tidak tersedia:
 
 ```bash
 scripts/config --disable DEBUG_INFO
@@ -82,44 +81,38 @@ scripts/config --disable SYSTEM_TRUSTED_KEYS
 scripts/config --disable MODULE_SIG_KEY
 scripts/config --set-str SYSTEM_TRUSTED_KEYS ""
 scripts/config --set-str MODULE_SIG_KEY ""
+scripts/config --set-str LOCALVERSION "-tsmark"
 ```
 
-## Kompilasi dan Instalasi
-
-Sebelum build, dari direktori proyek jalankan
-`bash kernel/patches/apply-ts-mark.sh ~/kernel/linux-6.8.12`.
-Sesuaikan path dengan lokasi source, kemudian kembali ke direktori source
-kernel untuk menjalankan perintah di bawah.
+## 5. Compile dan pasang
 
 ```bash
 make -j"$(nproc)"
+nm vmlinux | grep -w __x64_sys_ts_mark   # harus muncul satu baris
 sudo make modules_install
 sudo make install
 sudo update-grub
 ```
 
-Reboot, lalu pilih kernel baru dari menu GRUB (Advanced options for
-Ubuntu). Setelah masuk, verifikasi:
+Reboot, buka menu GRUB (**Advanced options for Ubuntu**), lalu pilih kernel berakhiran `-tsmark`. Setelah masuk:
 
 ```bash
 uname -r
 ```
 
-## Pengembalian Jika Gagal Boot
+Lanjutkan ke [verifikasi syscall](kernel-syscall.md#memverifikasi-syscall).
 
-1. Tahan Shift atau Esc saat VM menyala untuk membuka GRUB.
-2. Pilih Advanced options, lalu kernel lama.
+## Jika kernel baru gagal boot
+
+1. Tahan Shift (BIOS) atau tekan Esc (UEFI) saat VM menyala untuk membuka GRUB.
+2. Pilih **Advanced options**, lalu kernel lama.
 3. Setelah masuk, hapus kernel bermasalah:
 
 ```bash
-sudo apt remove --purge linux-image-<versi-gagal>
+sudo apt remove --purge linux-image-<versi-gagal>   # untuk kernel dari paket
 sudo update-grub
 ```
 
-Jika VM tetap tidak bisa masuk, pulihkan snapshot yang dibuat sebelum
-reboot.
+Untuk kernel hasil `make install`, hapus file `/boot/vmlinuz-<versi>`, `/boot/initrd.img-<versi>`, dan `/boot/config-<versi>`, lalu `sudo update-grub`.
 
-## Catatan Lanjutan
-
-Modifikasi syscall dan program pengujiannya dibahas pada
-[docs/kernel-syscall.md](kernel-syscall.md).
+Jika VM tetap tidak bisa masuk, pulihkan snapshot yang dibuat sebelum reboot.

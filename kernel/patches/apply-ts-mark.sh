@@ -77,7 +77,7 @@ if git -C "$tree" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     printf 'Patch ditulis ke %s\n' "$patch_file"
 else
     printf 'Source kernel bukan repository git sehingga patch tidak dibuat.\n'
-    printf 'Ikuti docs/kernel-syscall.md bagian membuat patch dari tarball.\n'
+    printf 'Lihat docs/kernel-setup.md langkah 3 untuk membuat patch dari source tarball.\n'
 fi
 
-printf 'Selesai. Lanjutkan kompilasi kernel sesuai docs/kernel-syscall.md.\n'
+printf 'Selesai. Lanjutkan kompilasi kernel sesuai docs/kernel-wsl.md (WSL 2) atau docs/kernel-setup.md (VM).\n'
